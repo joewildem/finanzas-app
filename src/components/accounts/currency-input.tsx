@@ -130,7 +130,14 @@ export function CurrencyInput({
           inputMode="decimal"
           value={shownValue}
           onChange={handleChange}
-          onFocus={() => setIsFocused(true)}
+          // Al enfocar, el campo se vacía: estas celdas se usan para capturar una cifra nueva, no
+          // para corregir un dígito de la anterior, y el monto previo obligaba a borrarlo antes de
+          // escribir. No se emite nada aquí — mientras no se teclee, el valor guardado sigue
+          // intacto y `handleBlur` lo repinta si el usuario se va sin escribir.
+          onFocus={() => {
+            setIsFocused(true)
+            setDisplay('')
+          }}
           onBlur={() => {
             setIsFocused(false)
             handleBlur()
