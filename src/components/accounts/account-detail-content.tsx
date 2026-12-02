@@ -2,20 +2,55 @@ import { useState } from 'react'
 import { SearchRemoveIcon } from '@hugeicons/core-free-icons'
 
 import { AccountAvatar } from '@/components/accounts/account-avatar'
+import { AccountBalanceCard } from '@/components/accounts/account-balance-card'
 import { AccountFormDialog } from '@/components/accounts/account-form-dialog'
 import { AdjustBalanceDialog } from '@/components/accounts/adjust-balance-dialog'
 import { ArchiveAccountDialog } from '@/components/accounts/archive-account-dialog'
 import { EmptyState } from '@/components/empty-state'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { CreditCardMsiSection } from '@/components/accounts/credit-card-msi-section'
+import { CreditCardPaymentScheduleCard } from '@/components/accounts/credit-card-payment-schedule-card'
+import { CreditCardPlansCard } from '@/components/accounts/credit-card-plans-card'
 import { MovementAmount } from '@/components/movement-amount'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAccount } from '@/hooks/use-account'
+import { useCreditCardsCycleSpend } from '@/hooks/use-credit-cards-cycle-spend'
 import { useMsiPlans } from '@/hooks/use-msi-plans'
-import { ACCOUNT_TYPE_LABELS, computeAvailableCredit, formatCurrency } from '@/lib/accounts'
+import { ACCOUNT_TYPE_LABELS, type AccountTransaction } from '@/lib/accounts'
 import { formatDate } from '@/lib/dates'
 import { supabase } from '@/lib/supabase'
+
+function MovementHistoryCard({ movements }: { movements: AccountTransaction[] }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Movement history</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col">
+        {movements.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">No movements yet.</p>
+        ) : (
+          <div className="flex flex-col divide-y divide-border">
+            {movements.map((movement) => (
+              <div key={movement.id} className="flex items-center gap-3 py-3">
+                {/* Columna de fecha de ancho fijo, como el listado de Transacciones: antes la fecha
+                    iba debajo del concepto y no se podía recorrer la lista por fecha sin leer
+                    renglón por renglón. */}
+                <p className="w-24 shrink-0 text-xs text-muted-foreground">
+                  {formatDate(movement.fecha)}
+                </p>
+                <p className="min-w-0 flex-1 truncate text-sm text-card-foreground">
+                  {movement.concepto}
+                </p>
+                <MovementAmount monto={movement.monto} className="w-28 shrink-0 text-right" />
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
 
 // Contenido de detalle de cuenta (CU-003) — compartido entre la página de Settings
 // (settings-layout.tsx, con el menú lateral) y la vista de solo-detalle enlazada desde las cards del
@@ -27,6 +62,11 @@ export function AccountDetailContent({ accountId }: { accountId: string | undefi
   // usuario navegó a una archivada es justamente para ver lo que tiene. Donde se esconden es en las
   // vistas que agregan varias tarjetas — Presupuesto y el indicador de pago del Dashboard.
   const { plans: msiPlans, refetch: refetchMsiPlans } = useMsiPlans({ includeArchivedAccounts: true })
+  // RN-237: el gasto del ciclo en curso. El hook recibe un arreglo porque en el Dashboard sirve a
+  // varias tarjetas a la vez; aquí se le pasa esta sola. Va antes de los returns tempranos porque un
+  // hook no puede quedar detrás de una condición.
+  const creditAccountsForCycle = account?.tipo === 'credito' ? [account] : []
+  const { spendByAccount } = useCreditCardsCycleSpend(creditAccountsForCycle)
   const [editOpen, setEditOpen] = useState(false)
 
   if (account === undefined) {
@@ -43,13 +83,11 @@ export function AccountDetailContent({ accountId }: { accountId: string | undefi
     refetch()
   }
 
-  const disponible =
-    account.tipo === 'credito' && account.linea_credito != null
-      ? computeAvailableCredit(account.linea_credito, account.saldo_actual)
-      : null
+  const isCredito = account.tipo === 'credito'
+  const gastoCiclo = spendByAccount?.[account.id]?.gasto_ciclo_actual
 
-  // MSI (sin PRD todavía, ver supabase/migrations/20260903100000_*) — planes de esta tarjeta,
-  // recientes primero (useMsiPlans ya ordena por fecha desc), con su estatus a la fecha de hoy.
+  // MSI (`docs/pdr/msi.md`) — planes de esta tarjeta, recientes primero (useMsiPlans ya ordena por
+  // fecha desc), con su estatus a la fecha de hoy.
   const accountMsiPlans = (msiPlans ?? []).filter((plan) => plan.accountId === account.id)
 
   return (
@@ -88,94 +126,33 @@ export function AccountDetailContent({ accountId }: { accountId: string | undefi
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Balance</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <p className="text-xs text-muted-foreground">Current balance</p>
-              <p className="font-mono text-2xl text-card-foreground">
-                {formatCurrency(account.saldo_actual)}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Initial balance</p>
-              <p className="font-mono text-2xl text-card-foreground">
-                {formatCurrency(account.saldo_inicial)}
-              </p>
-            </div>
-            {account.tipo === 'credito' && (
-              <>
-                <div>
-                  <p className="text-xs text-muted-foreground">Credit limit</p>
-                  <p className="font-mono text-lg text-card-foreground">
-                    {formatCurrency(account.linea_credito ?? 0)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Available credit</p>
-                  <p className="font-mono text-lg text-card-foreground">
-                    {disponible != null ? formatCurrency(disponible) : '—'}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Statement day</p>
-                  <p className="text-card-foreground">{account.dia_corte}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Payment due day</p>
-                  <p className="text-card-foreground">{account.dia_pago}</p>
-                </div>
-                {account.gasto_minimo_mensual != null && account.gasto_minimo_mensual > 0 && (
-                  <div>
-                    <p className="text-xs text-muted-foreground">Minimum monthly spend</p>
-                    <p className="text-card-foreground">{formatCurrency(account.gasto_minimo_mensual)}</p>
-                  </div>
-                )}
-              </>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+      {/* El estado de la cuenta primero y a todo el ancho; debajo, lo que se consulta renglón por
+          renglón. El calendario de pagos lleva seis columnas y necesita el ancho; los planes son una
+          lista angosta y caben en el tercio de al lado. `items-start` evita que la card corta se
+          estire para igualar a la otra. */}
+      <AccountBalanceCard account={account} gastoCiclo={gastoCiclo} />
 
-      {account.tipo === 'credito' && (
-        <CreditCardMsiSection
-          account={account}
-          plans={accountMsiPlans}
-          movements={movements}
-          onChanged={() => {
-            refetch()
-            refetchMsiPlans()
-          }}
-        />
+      {isCredito && (
+        <div className="grid items-start gap-4 lg:grid-cols-3">
+          <div className="lg:col-span-2">
+            <CreditCardPaymentScheduleCard
+              account={account}
+              plans={accountMsiPlans}
+              movements={movements}
+            />
+          </div>
+          <CreditCardPlansCard
+            accountId={account.id}
+            plans={accountMsiPlans}
+            onChanged={() => {
+              refetch()
+              refetchMsiPlans()
+            }}
+          />
+        </div>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Movement history</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col">
-          {movements.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">No movements yet.</p>
-          ) : (
-            <div className="flex flex-col divide-y divide-border">
-              {movements.map((movement) => (
-                <div key={movement.id} className="flex items-center justify-between py-3">
-                  <div>
-                    <p className="text-sm text-card-foreground">{movement.concepto}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {formatDate(movement.fecha)}
-                    </p>
-                  </div>
-                  <MovementAmount monto={movement.monto} />
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <MovementHistoryCard movements={movements} />
 
       <AccountFormDialog
         mode="edit"

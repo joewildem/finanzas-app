@@ -488,6 +488,24 @@ Este CU no captura datos; presenta el detalle completo (solo lectura) de una cue
 - RN-013: Para cuentas de crédito, el crédito `disponible` se calcula como
   `linea_credito - abs(saldo_actual)` en el momento de la consulta; no se almacena como campo
   independiente en la colección, para evitar que se desincronice del saldo real.
+- RN-361 (agregada 2026-12-02, _cierra el pendiente de presentación de RN-237 de [[dashboard]]_):
+  el detalle de una cuenta se encabeza con una sola card de estado a todo el ancho. En una cuenta de
+  crédito esa card presenta tres cifras del mismo rango —deuda actual, gasto del ciclo en curso
+  (RN-236/RN-237) y fecha de pago— separadas entre sí y no repartidas en cards distintas, con el
+  ciclo vigente enunciado una única vez como subtítulo. Cada barra de progreso acompaña a la cifra
+  que mide: la de utilización bajo la deuda, la de avance del gasto mínimo bajo el gasto del ciclo, y
+  esta última solo existe cuando `gasto_minimo_mensual` está configurado. La configuración de la
+  tarjeta —línea, día de corte, día de pago, gasto mínimo y saldo inicial— baja al pie de la misma
+  card como datos secundarios.
+  Esta es la presentación que RN-237 dejó pendiente desde el 2026-09-06. El criterio que imponía esa
+  regla —que una card mida igual tenga o no el dato opcional— **no aplica aquí y por eso se resuelve
+  en esta pantalla y no en la card del Dashboard**: ahí varias tarjetas comparten una cuadrícula y
+  deben medir lo mismo entre sí; en el detalle hay una sola cuenta y nada con qué desalinearse.
+  En esta card la barra de utilización toma el `color` de la cuenta en lugar de colorearse por nivel
+  de uso, **excepción acotada a esta pantalla** frente a RN-352 de [[dashboard]]: en el detalle de
+  una sola tarjeta la identidad pesa más que la comparación, y la señal de nivel no se pierde porque
+  pasa al porcentaje, que se muestra en rojo arriba del 80%. En la card del Dashboard la barra
+  conserva los cortes de color de RN-352, donde sí se comparan varias tarjetas de un vistazo.
 
 **Casos de uso derivados identificados**
 
@@ -1105,6 +1123,8 @@ provisional `transactions`:
 | 2026-08-06 | Se construye el módulo Cuentas en código (React + Supabase), completo (CU-001 a CU-006), sobre el modelo traducido a Postgres/RLS — ver [[data-model-registry]] para el detalle del esquema real. Se traduce a inglés el texto literal de los mensajes de error (`VALIDATION_001` a `008`, `BIZ_001` a `004`, `AUTH_001`/`SYS_001` reutilizados) y los nombres de la paleta de 16 colores de referencia, siguiendo la convención de idioma establecida en [[auth]] — los códigos, RN y el resto de la prosa de este documento no cambian. Decisión de implementación no documentada antes: la unicidad del nombre por usuario (RN-001/RN-005) se aplica sin distinguir mayúsculas/minúsculas. | CU-001, CU-002, CU-003, CU-004, CU-005, CU-006 | Se actualiza [[data-model-registry]]: `accounts` y `transactions` traducidas de Mongo a Postgres (tipos, constraints, RLS, RPC de ajuste atómico, bucket de Storage). |
 
 | 2026-09-04 | Cambio cruzado desde [[msi]]: el detalle de una cuenta de tipo `credito` incorpora dos tarjetas nuevas (CU-073), que no aplican a débito ni efectivo. La primera es un **calendario de pagos** de los doce meses del año, con navegación por año acotada a los años con datos (mismo criterio que RN-232/RN-240 de [[dashboard]]), que descompone el pago de cada mes en compras corrientes y parcialidades de planes — las compras a meses no se cuentan por su monto completo en el mes de la compra, entran repartidas (RN-278). La segunda lista los **planes con su amortización**: avance acumulado por plan y, al desplegarlo, cada parcialidad marcada como cargada, pendiente o absorbida por una liquidación. El avance se deriva del calendario y no de los pagos capturados (RN-279): el banco carga la parcialidad al corte, se haya liquidado el estado de cuenta o no. Desde ahí se administran los planes (alta, edición, baja y liquidación anticipada). El saldo de la tarjeta no cambia de definición: una compra a meses lo incrementa por su monto completo el día del registro (RN-272), que es lo que se le debe al banco, y de ahí sigue dependiendo el crédito disponible (RN-234). | CU-003 | Se actualiza [[data-model-registry]]: campos de MSI en `transactions`; numeración acuñada en [[msi]] |
+| 2026-12-02 | Se rediseña la presentación del detalle de cuenta (RN-361), sin cambios de esquema ni de cálculo. El estado de la cuenta pasa a una sola card a todo el ancho que, en una tarjeta de crédito, presenta juntas la deuda actual, el gasto del ciclo en curso y la fecha de pago, con la configuración de la tarjeta al pie como dato secundario. Eran tres cards separadas —Balance, ciclo y detalles— y repartirlas obligaba a repetir contexto: el día de corte aparecía en dos y el gasto mínimo en las tres. Con esto se **cierra el pendiente de presentación de RN-237** de [[dashboard]], abierto desde el 2026-09-06: el criterio que lo mantenía abierto (que una card mida igual tenga o no `gasto_minimo_mensual`) aplica a la cuadrícula del Dashboard, no al detalle de una sola cuenta. La barra de utilización toma aquí el `color` de la cuenta en lugar de colorearse por nivel de uso, excepción acotada a esta pantalla frente a RN-352 de [[dashboard]]; la señal de nivel pasa al porcentaje, en rojo arriba del 80%. | CU-003 | Revisa RN-237 y acota RN-352 de [[dashboard]]; [[data-model-registry]] actualiza el índice hasta RN-362 |
+
 ## Referencias
 
 - [[estrategia]]

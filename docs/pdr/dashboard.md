@@ -452,13 +452,13 @@ _No aplica — este CU no captura datos, solo consulta información existente._
 - RN-237: El gasto del ciclo de una tarjeta es la suma, en valor absoluto, de los montos de
   `transactions` con `tipo = gasto` de esa cuenta dentro del ciclo resuelto por RN-236; se compara
   contra `gasto_minimo_mensual` para conocer el avance del ciclo.
-  **Su presentación está pendiente de definir (2026-09-06).** El cálculo sigue vigente y disponible
-  (`use-credit-cards-cycle-spend`), pero el dato **no se muestra hoy en ninguna pantalla**: se probó
-  como segunda barra de progreso y como chip junto al saldo en la card de tarjeta (CU-063), y ambas
-  se retiraron. El criterio que dejó ese intento y que debe respetar la solución definitiva es que la
-  card mida y se estructure igual tenga o no `gasto_minimo_mensual` configurado — solo algunas
-  tarjetas lo tienen, y colgar de él un bloque entero hacía que unas cards se estructuraran distinto
-  de otras dentro de la misma cuadrícula.
+  **Su presentación se resolvió el 2026-12-02 en el detalle de cuenta** (RN-361 de [[cuentas]]), no
+  en la card de tarjeta del Dashboard. Estuvo pendiente desde el 2026-09-06: se probó como segunda
+  barra de progreso y como chip junto al saldo en la card de tarjeta (CU-063), y ambas se retiraron
+  porque la card debe medir y estructurarse igual tenga o no `gasto_minimo_mensual` configurado —
+  solo algunas tarjetas lo tienen, y colgar de él un bloque entero desalineaba unas cards frente a
+  otras dentro de la misma cuadrícula. Ese criterio sigue vigente **para la card del Dashboard**; en
+  el detalle no aplica, porque ahí se muestra una sola cuenta y no hay cuadrícula que igualar.
   **Corrige RN-084 de [[reportes]]** en el mismo sentido que RN-236.
 - RN-331: Las cards de cuenta de débito/efectivo (CU-061) y las de tarjeta de crédito (CU-063)
   comparten estructura: nombre y saldo juntos en el centro, y un solo renglón anclado al pie. Lo que
@@ -1686,6 +1686,7 @@ No introduce colección nueva — consulta agregada sobre `transactions` y `cate
 
 | Fecha | Cambio | CU afectado | Impacto en otros documentos |
 |---|---|---|---|
+| 2026-12-02 | Cambio cruzado desde [[cuentas]] (RN-361): el avance de gasto del ciclo de RN-237 **ya tiene presentación**, en el detalle de la cuenta y no en la card de tarjeta del Dashboard. RN-237 se revisa para registrar dónde quedó resuelto; el criterio que mantuvo abierto el pendiente desde el 2026-09-06 —que toda card de la cuadrícula mida igual tenga o no `gasto_minimo_mensual`— sigue vigente para CU-063 y no aplica al detalle, donde se muestra una sola cuenta. RN-352 se acota a la card del Dashboard: en el detalle la barra de utilización usa el color de la cuenta y la señal de nivel vive en el porcentaje. **Sin cambios de esquema.** | CU-063 | Revisada desde [[cuentas]]; [[data-model-registry]] actualiza el índice hasta RN-362 |
 | 2026-10-04 | Cambio cruzado desde [[ahorros-y-metas]] (RN-358): la card Savings deja de restar los retiros de meta y cuenta solo las aportaciones del periodo — se revisa RN-259. Mide cuánto se apartó, no el neto: un retiro suele ser temporal y restarlo borraba aportaciones que sí ocurrieron. No se acuñan códigos nuevos en este documento. | CU-069 | Ver [[ahorros-y-metas]] para el detalle; mismo criterio que RN-151 en [[presupuesto]] |
 | 2026-10-01 | La gráfica de balance mensual pasa a respetar `excluir_de_stats`, que hasta ahora ignoraba: una cuenta excluida ya no aporta bloque ni monto (RN-353, revisa RN-229). El síntoma era que el total de un mes no cuadraba con el balance total de la misma pantalla, que sí descuenta las excluidas desde RN-225. Las cards no cambian — ahí las excluidas se siguen mostrando con su badge (RN-226). Ambas gráficas de barras apiladas ganan el total de cada mes bajo la etiqueta del mes, abreviado, y su tooltip pasa a mostrar los montos con signo de moneda y dos decimales (RN-354). Sin cambios de esquema. | CU-062, CU-064 | [[data-model-registry]] actualiza el índice hasta RN-354 |
 | 2026-10-01 | El porcentaje de utilización de la card de tarjeta pasa a mostrarse sin decimales, y la barra que lo acompaña se colorea por nivel de uso con un token de rojo propio para indicadores en riesgo (RN-352, revisa RN-234). Es la primera excepción explícita al formato de porcentajes de toda la plataforma, acotada a este indicador. En la misma revisión, el badge "Excluded" de las cards de débito/efectivo (CU-061) pasa a posición absoluta: como hermano de la columna de nombre y saldo los empujaba unos píxeles hacia abajo, y una cuenta con badge quedaba desalineada frente a las demás del carrusel — es el mismo criterio de RN-237, que una card mida igual tenga o no el dato opcional. Sin cambios de esquema. | CU-061, CU-063 | [[data-model-registry]] actualiza el índice hasta RN-352 |
