@@ -133,7 +133,11 @@ export function AccountBalanceCard({
           )}
         </div>
 
-        <div className="mt-6 grid grid-cols-2 gap-4 border-t border-border pt-4 sm:grid-cols-4">
+        {/* Una sola fila de `sm` en adelante, sean cuatro datos o cinco: con un número fijo de
+            columnas, la tarjeta que trae gasto mínimo mandaba el saldo inicial a un segundo renglón
+            casi vacío. `grid-flow-col` + `auto-cols-fr` reparte el ancho entre los que haya. En
+            móvil se queda en dos columnas, donde cinco no caben. */}
+        <div className="mt-6 grid grid-cols-2 gap-4 border-t border-border pt-4 sm:grid-flow-col sm:auto-cols-fr sm:grid-cols-none">
           {isCredito && (
             <>
               <Fact label="Credit limit" value={formatCurrency(account.linea_credito ?? 0)} mono />
