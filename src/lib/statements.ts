@@ -23,6 +23,11 @@ export interface StatementCycle {
 
 // RN-236 — ciclo de corte en curso a partir de `dia_corte`: si hoy >= día de corte de este mes, el
 // ciclo va de ese día al mismo día del próximo mes; si no, del mes anterior a este mes.
+//
+// Definición única. `lib/dashboard.ts` tuvo una copia equivalente hasta el 2026-12-02: nació ahí
+// con el indicador de ciclo y se reescribió aquí al construir el calendario de pagos. Corregir la
+// regla de corte en una y no en la otra habría dejado dos pantallas en desacuerdo sobre el mismo
+// ciclo, que es justo lo que este archivo existe para evitar.
 export function computeCurrentStatementCycle(diaCorte: number, today: Date = new Date()): StatementCycle {
   const thisMonthCutoff = dayInMonth(today, diaCorte)
   if (today >= thisMonthCutoff) {

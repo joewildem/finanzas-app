@@ -1,5 +1,3 @@
-import { addMonths, getDaysInMonth, setDate, startOfMonth } from 'date-fns'
-
 import type { Account } from '@/lib/accounts'
 
 // RN-227/RN-235 (Balance) — no excluidas primero, de mayor a menor saldo_actual; luego excluidas
@@ -22,26 +20,4 @@ export function computeNavigableYearRange(accounts: Account[]): { min: number; m
   const currentYear = new Date().getFullYear()
   const oldestYear = Math.min(...accounts.map((a) => new Date(a.created_at).getFullYear()))
   return { min: Math.min(oldestYear, currentYear), max: currentYear }
-}
-
-// RN-236 — recorta `diaCorte` al último día del mes de referencia si ese día no existe en él
-// (ej. 31 en febrero).
-function cutoffInMonth(monthReference: Date, diaCorte: number): Date {
-  const daysInMonth = getDaysInMonth(monthReference)
-  return setDate(startOfMonth(monthReference), Math.min(diaCorte, daysInMonth))
-}
-
-export interface StatementCycle {
-  from: Date
-  toExclusive: Date
-}
-
-// RN-236 — ciclo de corte en curso a partir de `dia_corte`: si hoy >= día de corte de este mes, el
-// ciclo va de ese día a el mismo día del próximo mes; si no, del mes anterior a este mes.
-export function computeCurrentStatementCycle(diaCorte: number, today: Date = new Date()): StatementCycle {
-  const thisMonthCutoff = cutoffInMonth(today, diaCorte)
-  if (today >= thisMonthCutoff) {
-    return { from: thisMonthCutoff, toExclusive: cutoffInMonth(addMonths(today, 1), diaCorte) }
-  }
-  return { from: cutoffInMonth(addMonths(today, -1), diaCorte), toExclusive: thisMonthCutoff }
 }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { subMonths } from 'date-fns'
 
 import type { Account } from '@/lib/accounts'
-import { computeCurrentStatementCycle } from '@/lib/dashboard'
+import { computeCurrentStatementCycle } from '@/lib/statements'
 import { formatDateParam, parseDate } from '@/lib/dates'
 import { supabase } from '@/lib/supabase'
 
