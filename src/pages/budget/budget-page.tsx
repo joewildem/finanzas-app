@@ -86,17 +86,44 @@ export function BudgetPage() {
 
   const [amounts, setAmounts] = useState<Record<string, number | undefined>>({})
   const [snapshot, setSnapshot] = useState<Record<string, number | undefined>>({})
-  // Espejo local de `msi_payments` para que el input responda de inmediato; se resincroniza con lo
-  // que devuelve el servidor en cada refetch y al cambiar de mes.
+  // Espejo local de `msi_payments` para que el input responda de inmediato; adopta lo que devuelve
+  // el servidor en cada refetch y al cambiar de mes, salvo en los renglones con edición pendiente
+  // (ver `msiDirtyRef`).
   const [msiPaid, setMsiPaid] = useState<Record<string, number | undefined>>({})
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({})
   const [errorCode, setErrorCode] = useState<BudgetErrorCode | null>(null)
 
-  // Los pagos se escriben de inmediato (sin debounce), así que adoptar lo que devuelve el servidor
-  // en cada refetch no puede pisar una edición en vuelo — a diferencia de `amounts`, que sí necesita
-  // el sembrado una-vez-por-mes.
+  // Planes con una edición sin confirmar (tecleando, esperando el debounce o con el guardado en
+  // vuelo). Lo que el servidor devuelva para ellos es viejo por definición y no debe pisar lo que
+  // el usuario lleva escrito.
+  const msiDirtyRef = useRef<Set<string>>(new Set())
+  // Un temporizador por plan, con el mes al que pertenece esa edición: dos renglones editados
+  // seguidos no deben cancelarse entre sí.
+  const msiPendingRef = useRef<Record<string, { timer: ReturnType<typeof setTimeout>; mes: string }>>({})
+  const msiFlushRef = useRef<(planId: string, mes: string) => void>(() => {})
+  const msiPaidRef = useRef(msiPaid)
+  msiPaidRef.current = msiPaid
+
+  // Al desmontar se dispara lo que quedara pendiente, en vez de descartarlo: salir de Budget
+  // enseguida de escribir una cifra no debe perderla.
   useEffect(() => {
-    if (msiPayments) setMsiPaid(msiPayments)
+    const pending = msiPendingRef.current
+    const flush = msiFlushRef
+    return () => {
+      for (const [planId, entry] of Object.entries(pending)) {
+        clearTimeout(entry.timer)
+        flush.current(planId, entry.mes)
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!msiPayments) return
+    setMsiPaid((prev) => {
+      const next: Record<string, number | undefined> = { ...msiPayments }
+      for (const planId of msiDirtyRef.current) next[planId] = prev[planId]
+      return next
+    })
   }, [msiPayments])
 
   const goalIds = useMemo(() => new Set((goals ?? []).map((g) => g.id)), [goals])
@@ -171,21 +198,49 @@ export function BudgetPage() {
   }
 
   // El pago de una parcialidad se guarda por su cuenta, no con el lote de `save_budgets`: no vive en
-  // `budgets` (ver keyToPayload). Se escribe en cada edición confirmada, sin debounce propio — es un
-  // campo suelto por plan, no una tabla entera editándose a la vez.
-  async function handleChangeMsiPaid(planId: string, value: number | undefined) {
-    setMsiPaid((prev) => ({ ...prev, [planId]: value }))
+  // `budgets` (ver keyToPayload). Va con su propio debounce por plan, igual que el lote de montos.
+  // Se escribía en cada tecleo y por ahí entraba el defecto que esto corrige: cada dígito disparaba
+  // un guardado y su refetch, y la respuesta de un dígito anterior llegaba después del siguiente,
+  // devolviéndole al input un valor ya viejo — el campo "se brincaba" dígitos mientras se escribía.
+  // Además, dos guardados en vuelo podían confirmarse en desorden y dejar en la base un prefijo de
+  // lo tecleado.
+  async function saveMsiPayment(planId: string, mesDeLaEdicion: string) {
+    // El valor más reciente, no el que existía al programar el guardado: entre el último tecleo y
+    // el disparo del temporizador pudieron entrar más dígitos.
+    const value = msiPaidRef.current[planId]
     const { error } = await supabase.rpc('save_msi_payment', {
       p_msi_transaction_id: planId,
-      p_mes: mes,
+      p_mes: mesDeLaEdicion,
       p_monto: value ?? null,
     })
     if (error) {
       setErrorCode(findBudgetErrorCodeInMessage(error.message) ?? 'SYS_001')
       return
     }
+    // Solo se deja de proteger el renglón si el usuario no siguió escribiendo mientras la llamada
+    // iba en vuelo; si siguió, su edición es más nueva que lo que el refetch va a traer.
+    if (msiPaidRef.current[planId] === value) msiDirtyRef.current.delete(planId)
     refetchMsiPayments()
   }
+
+  function handleChangeMsiPaid(planId: string, value: number | undefined) {
+    msiDirtyRef.current.add(planId)
+    setMsiPaid((prev) => ({ ...prev, [planId]: value }))
+
+    // `mes` se captura aquí y no se lee al disparar: si el usuario cambia de mes antes de que venza
+    // el temporizador, el pago pertenece al mes en que lo escribió.
+    const mesDeLaEdicion = mes
+    clearTimeout(msiPendingRef.current[planId]?.timer)
+    msiPendingRef.current[planId] = {
+      mes: mesDeLaEdicion,
+      timer: setTimeout(() => {
+        delete msiPendingRef.current[planId]
+        saveMsiPayment(planId, mesDeLaEdicion)
+      }, AUTOSAVE_DEBOUNCE_MS),
+    }
+  }
+
+  msiFlushRef.current = saveMsiPayment
 
   function handleToggleGroup(groupId: string) {
     setOpenGroups((prev) => ({ ...prev, [groupId]: !(prev[groupId] ?? true) }))
